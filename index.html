@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Status Hub</title>
+  <style>
+    :root{
+      --bg:#0b1220;
+      --panel:#0f1a33;
+      --card:#132146;
+      --cardHover:#172a59;
+      --text:#e7ecff;
+      --muted:#aab5e6;
+      --border:rgba(255,255,255,.10);
+      --accent:#7aa2ff;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      background:var(--bg);
+      color:var(--text);
+    }
+
+    header{
+      padding:14px 18px;
+      border-bottom:1px solid var(--border);
+      display:flex;
+      align-items:center;
+      gap:12px;
+    }
+    header h1{
+      font-size:16px;
+      margin:0;
+      letter-spacing:.2px;
+    }
+    header .sub{
+      color:var(--muted);
+      font-size:13px;
+    }
+
+    .app{
+      height: calc(100vh - 52px);
+      display:grid;
+      grid-template-columns: 320px 1fr;
+    }
+
+    .sidebar{
+      border-right:1px solid var(--border);
+      background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,0));
+      padding:14px;
+      overflow:auto;
+    }
+
+    .search{
+      width:100%;
+      padding:10px 12px;
+      border-radius:10px;
+      border:1px solid var(--border);
+      background:rgba(255,255,255,.03);
+      color:var(--text);
+      outline:none;
+      margin-bottom:12px;
+    }
+
+    .list{
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+    }
+
+    .card{
+      border:1px solid var(--border);
+      background:var(--card);
+      border-radius:14px;
+      padding:12px;
+      cursor:pointer;
+      transition: background .12s ease, border-color .12s ease, transform .06s ease;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+    }
+    .card:hover{ background:var(--cardHover); }
+    .card:active{ transform: translateY(1px); }
+    .card.active{
+      border-color: rgba(122,162,255,.55);
+      box-shadow: 0 0 0 3px rgba(122,162,255,.12);
+    }
+    .card .meta{
+      display:flex;
+      flex-direction:column;
+      gap:4px;
+      min-width:0;
+    }
+    .card .name{
+      font-weight:600;
+      font-size:14px;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .card .url{
+      color:var(--muted);
+      font-size:12px;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .badge{
+      font-size:12px;
+      color:var(--muted);
+      border:1px solid var(--border);
+      padding:4px 8px;
+      border-radius:999px;
+      white-space:nowrap;
+    }
+
+    .main{
+      position:relative;
+      overflow:hidden;
+      background:rgba(255,255,255,.01);
+    }
+
+    .toolbar{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      padding:12px 14px;
+      border-bottom:1px solid var(--border);
+      background:rgba(255,255,255,.02);
+      gap:12px;
+    }
+    .current{
+      min-width:0;
+    }
+    .current .title{
+      font-weight:700;
+      font-size:14px;
+      margin:0 0 2px 0;
+    }
+    .current .link{
+      color:var(--muted);
+      font-size:12px;
+      margin:0;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+
+    .actions{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+    }
+    .btn{
+      background:rgba(255,255,255,.06);
+      color:var(--text);
+      border:1px solid var(--border);
+      border-radius:10px;
+      padding:8px 10px;
+      font-size:13px;
+      cursor:pointer;
+      text-decoration:none;
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+    }
+    .btn:hover{ border-color: rgba(255,255,255,.22); }
+    .btn.primary{
+      border-color: rgba(122,162,255,.45);
+      background: rgba(122,162,255,.12);
+    }
+
+    iframe{
+      width:100%;
+      height: calc(100% - 53px);
+      border:0;
+      background:#fff;
+    }
+
+    .empty, .blocked{
+      padding:22px;
+      color:var(--muted);
+      line-height:1.45;
+    }
+    .blocked{
+      display:none;
+    }
+    .blocked strong{ color:var(--text); }
+
+    @media (max-width: 900px){
+      .app{ grid-template-columns: 1fr; }
+      .sidebar{ height: 44vh; border-right:0; border-bottom:1px solid var(--border); }
+      iframe{ height: calc(56vh - 53px); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Status Hub</h1>
+    <div class="sub">A simple hub for multiple status pages (static)</div>
+  </header>
+
+  <div class="app">
+    <aside class="sidebar">
+      <input id="search" class="search" placeholder="Filter services…" autocomplete="off" />
+      <div id="list" class="list"></div>
+    </aside>
+
+    <main class="main">
+      <div class="toolbar">
+        <div class="current">
+          <p id="currentTitle" class="title">Select a service</p>
+          <p id="currentLink" class="link">Choose a card on the left</p>
+        </div>
+        <div class="actions">
+          <a id="openBtn" class="btn primary" href="#" target="_blank" rel="noopener">Open in new tab</a>
+          <button id="reloadBtn" class="btn" type="button">Reload</button>
+        </div>
+      </div>
+
+      <div id="empty" class="empty">
+        Click a service card to load its status page on the right.<br/>
+        Note: some sites block iframe embedding; if so, use “Open in new tab”.
+      </div>
+
+      <div id="blocked" class="blocked">
+        <strong>Can’t embed this site in an iframe.</strong><br/>
+        This usually happens because the status provider sets security headers that forbid being displayed inside other pages.<br/><br/>
+        Use <em>Open in new tab</em> to view it directly.
+      </div>
+
+      <iframe id="viewer" title="Status page viewer" sandbox="allow-forms allow-scripts allow-same-origin allow-popups"></iframe>
+    </main>
+  </div>
+
+<script>
+  // Edit this list to add/remove services.
+  const services = [
+    { id: "sonar",   name: "Sonar",        url: "https://status.sonar.software/" },
+    { id: "monday",  name: "monday.com",   url: "https://status.monday.com/" },
+    { id: "hubspot", name: "HubSpot",      url: "https://status.hubspot.com/" },
+    { id: "mscloud", name: "Microsoft",    url: "https://status.cloud.microsoft/" },
+    { id: "linode",  name: "Linode",       url: "https://status.linode.com/" },
+  ];
+
+  const listEl = document.getElementById("list");
+  const searchEl = document.getElementById("search");
+  const iframe = document.getElementById("viewer");
+  const empty = document.getElementById("empty");
+  const blocked = document.getElementById("blocked");
+  const currentTitle = document.getElementById("currentTitle");
+  const currentLink = document.getElementById("currentLink");
+  const openBtn = document.getElementById("openBtn");
+  const reloadBtn = document.getElementById("reloadBtn");
+
+  let activeId = null;
+  let loadTimer = null;
+
+  function renderList(filterText = "") {
+    const q = filterText.trim().toLowerCase();
+    listEl.innerHTML = "";
+
+    services
+      .filter(s => !q || s.name.toLowerCase().includes(q) || s.url.toLowerCase().includes(q))
+      .forEach(s => {
+        const card = document.createElement("div");
+        card.className = "card" + (s.id === activeId ? " active" : "");
+        card.tabIndex = 0;
+        card.role = "button";
+        card.ariaLabel = `Open ${s.name}`;
+
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        meta.innerHTML = `<div class="name">${escapeHtml(s.name)}</div><div class="url">${escapeHtml(s.url)}</div>`;
+
+        const badge = document.createElement("div");
+        badge.className = "badge";
+        badge.textContent = "Status";
+
+        card.appendChild(meta);
+        card.appendChild(badge);
+
+        card.addEventListener("click", () => selectService(s.id));
+        card.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") selectService(s.id); });
+
+        listEl.appendChild(card);
+      });
+  }
+
+  function selectService(id) {
+    const s = services.find(x => x.id === id);
+    if (!s) return;
+
+    activeId = id;
+    renderList(searchEl.value);
+
+    currentTitle.textContent = s.name;
+    currentLink.textContent = s.url;
+    openBtn.href = s.url;
+
+    empty.style.display = "none";
+    blocked.style.display = "none";
+
+    // Try to load in iframe.
+    // Many sites will refuse; we show a fallback message after a short timeout.
+    iframe.src = "about:blank";
+    iframe.removeAttribute("srcdoc");
+
+    clearTimeout(loadTimer);
+    loadTimer = setTimeout(() => {
+      // If the site blocks framing, most browsers will show a blank/blocked frame.
+      // We can’t reliably detect cross-origin frame blocking in all cases,
+      // so we provide a best-effort fallback message after a delay.
+      blocked.style.display = "block";
+    }, 1800);
+
+    iframe.onload = () => {
+      clearTimeout(loadTimer);
+      // If it loads, hide the blocked message.
+      blocked.style.display = "none";
+    };
+
+    iframe.src = s.url;
+
+    // Deep link
+    location.hash = `service=${encodeURIComponent(s.id)}`;
+  }
+
+  reloadBtn.addEventListener("click", () => {
+    if (!activeId) return;
+    const s = services.find(x => x.id === activeId);
+    if (!s) return;
+    iframe.src = "about:blank";
+    setTimeout(() => iframe.src = s.url, 50);
+  });
+
+  searchEl.addEventListener("input", () => renderList(searchEl.value));
+
+  function escapeHtml(str){
+    return String(str).replace(/[&<>"']/g, (m) => ({
+      "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+    }[m]));
+  }
+
+  function initFromHash(){
+    const m = location.hash.match(/service=([^&]+)/);
+    if (!m) return;
+    const id = decodeURIComponent(m[1]);
+    if (services.some(s => s.id === id)) selectService(id);
+  }
+
+  renderList("");
+  initFromHash();
+  window.addEventListener("hashchange", initFromHash);
+</script>
+</body>
+</html>
